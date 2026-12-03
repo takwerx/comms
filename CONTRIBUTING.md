@@ -37,13 +37,22 @@ row per site per net.
 | `callsign` | The FCC license identifier for the station |
 | `agency` | The filter bucket the site appears under in the plugin — `CAL FIRE`, `Cal OES`, `ARES`, whatever fits. A new string makes a new bucket; no code change needed |
 | `area` | A boundary to place a named site inside: `USFS:<forest name>`, `NPS:<unit code>`, or `CO:<county>` |
-| `notes` | Anything an operator needs that no other column carries |
+| `notes` | Anything an operator needs that no other column carries. Shown in site details for a NOAA Weather Radio channel only (see below); a repeater channel's notes stay in the catalog |
 | `source` | The plan, page or record you read it from |
 | `as_of` | The date you read it |
 
 `source` and `as_of` matter more than anything else on the row. They are what
 lets someone judge a channel that looks wrong two years from now, and a row
 without them is very hard to defend.
+
+### Weather radio rows
+
+A site whose nets are all NOAA Weather Radio frequencies is drawn on its own layer,
+with its own icon and its own switch in the pane, and its channel notes show in site
+details. The plugin recognises a weather net by agency `NOAA` or by a net id that
+starts `WX ` (for example `WX 162.400`). A site that also carries a repeater net is a
+repeater site and stays on the ordinary layer. Put what an operator wants in `notes`:
+the forecast office, power, the counties covered, any out-of-service status.
 
 ### Outside California, supply coordinates
 
