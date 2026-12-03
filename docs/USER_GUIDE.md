@@ -108,6 +108,24 @@ match it to how you actually work rather than to a number.
 
 Tapping a site opens its details in the side pane.
 
+## Weather radio
+
+NOAA Weather Radio transmitters are a layer of their own. They are something you
+listen to, not a repeater you talk on, so they have their own switch under
+**Weather radio** and their own icon, a round blue badge instead of the repeater
+diamond.
+
+The switch starts OFF. While it is OFF, weather transmitters are not on the map, in
+the list or in a search, and the status line says how many it left out. Turn it ON
+to draw them. The repeater switch, **Only likely** and the reach check do not touch
+them: a handheld does not open a broadcast, so a weather site never gets a reach
+word.
+
+In the site details a weather channel shows its notes line under the tone: the
+forecast office, the power, the counties it covers and any out-of-service status.
+A repeater channel shows no notes line. There is no coverage picture for weather
+transmitters either, for the reason given below.
+
 ## Which repeaters can I reach from here
 
 **From me ON** works out, for every site within **Range**, whether a handheld

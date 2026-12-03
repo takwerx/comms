@@ -95,7 +95,7 @@ public final class SiteLayer {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Listener listener;
     private MapMenuEventListener tapListener;
-    private Icon icon, iconSeen;
+    private Icon icon, iconSeen, iconWeather;
     private String menu;
     /** Site id to how likely it is to answer a handheld here; absent means not checked. */
     private final Map<String, Reach.State> reach = new HashMap<>();
@@ -386,6 +386,16 @@ public final class SiteLayer {
                 icon = buildIcon(com.atakmap.android.comms.plugin.R.drawable.ic_marker);
             if (iconSeen == null)
                 iconSeen = buildIcon(com.atakmap.android.comms.plugin.R.drawable.ic_marker_seen);
+            // A weather radio transmitter is a different thing from a repeater and
+            // looks like one: a round blue badge, not the NWCG diamond. It is never
+            // lit green, because a handheld does not "open" a broadcast.
+            if (s.isWeather()) {
+                if (iconWeather == null)
+                    iconWeather = buildIcon(com.atakmap.android.comms.plugin.R.drawable.ic_marker_wx);
+                if (m.getIcon() != iconWeather)
+                    m.setIcon(iconWeather);
+                return;
+            }
             // Green is "go for it", so only a likely path lights the symbol up.
             // Marginal is left plain rather than half-promised.
             final Icon want = reach.get(s.id) == Reach.State.LIKELY ? iconSeen : icon;
