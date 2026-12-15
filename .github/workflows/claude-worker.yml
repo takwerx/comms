@@ -17,6 +17,10 @@ concurrency:
   group: claude-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
+# Read-only by default (ops #1014); each job below asks for what it needs.
+permissions:
+  contents: read
+
 jobs:
   claude:
     if: github.event_name != 'workflow_dispatch' && contains(github.event.comment.body, '@claude') && !(github.event.comment.user.login == 'takwerx' && contains(github.event.comment.body, 'ship it'))
@@ -29,17 +33,19 @@ jobs:
       id-token: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: anthropics/claude-code-action@v1
+      - name: Where the worker's settings live on this runner
+        run: echo "TAK_WORKER_DIR=$HOME/tak-agent/workers" >> "$GITHUB_ENV"
+      - uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: >-
             --model claude-opus-5-5
-            --settings /Users/andreasjohansson/tak-agent/workers/worker-settings.json
+            --settings ${{ env.TAK_WORKER_DIR }}/worker-settings.json
             --allowedTools "Bash,Edit,MultiEdit,Write,Read,Glob,Grep,WebFetch"
-            --append-system-prompt "Before anything else, read /Users/andreasjohansson/tak-agent/workers/WORKER.md and follow it exactly."
+            --append-system-prompt "Before anything else, read ${{ env.TAK_WORKER_DIR }}/WORKER.md and follow it exactly."
 
   # Private check, started from the Actions tab: nothing is posted anywhere.
   check:
@@ -50,14 +56,16 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: anthropics/claude-code-action@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Where the worker's settings live on this runner
+        run: echo "TAK_WORKER_DIR=$HOME/tak-agent/workers" >> "$GITHUB_ENV"
+      - uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ inputs.task }}
           claude_args: >-
             --model claude-opus-5-5
-            --settings /Users/andreasjohansson/tak-agent/workers/worker-settings.json
+            --settings ${{ env.TAK_WORKER_DIR }}/worker-settings.json
             --allowedTools "Read,Glob,Grep"
 
   # AJ comments "ship it" on the issue (or the PR): merge Claude's PR. Only AJ's own comment does this.
