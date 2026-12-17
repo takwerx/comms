@@ -86,6 +86,27 @@
         style="@style/TakwerxSectionHeading"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:text="Weather radio" />
+
+    <!-- NOAA Weather Radio transmitters: a layer of their own, with their own icon,
+         apart from the repeaters you talk on. ON in green, OFF in red. -->
+    <Button
+        style="@style/TakwerxButton"
+        android:id="@+id/nws"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Receive-only NOAA stations, drawn with their own icon. OFF takes them off the map, the list and the search."
+        android:textSize="11sp"
+        android:alpha="0.8" />
+
+    <TextView
+        style="@style/TakwerxSectionHeading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:text="Reach from here" />
 
     <LinearLayout
