@@ -68,6 +68,11 @@ public final class Catalog {
             return rx.equals(tx);
         }
 
+        /** A NOAA Weather Radio frequency: a receive-only broadcast, not a repeater. */
+        public boolean isWeather() {
+            return weatherNet(id, agency);
+        }
+
         /** "151.3175 / 159.3525", or the one frequency for a simplex channel. */
         public String pair() {
             return simplex() ? rx : rx + " / " + tx;
@@ -106,6 +111,19 @@ public final class Catalog {
 
         public boolean hasNets() {
             return !channels.isEmpty();
+        }
+
+        /**
+         * A NOAA Weather Radio transmitter. It has its own switch and its own icon,
+         * because it is something you listen to rather than a repeater you talk on.
+         * A mountain that carries a weather frequency and also a repeater net is a
+         * repeater site and stays one.
+         */
+        public boolean isWeather() {
+            final boolean[] nets = new boolean[channels.size()];
+            for (int i = 0; i < nets.length; i++)
+                nets[i] = channels.get(i).net != null && channels.get(i).net.isWeather();
+            return allWeather(nets);
         }
 
         /**
@@ -153,6 +171,19 @@ public final class Catalog {
             rxToneNum = o.optInt("rx_tone_num", 0);
             rxOverride = o.optString("rx", "");
             txOverride = o.optString("tx", "");
+        }
+
+        /**
+         * The notes line shown under this channel in site details, or empty.
+         *
+         * <p>Only a weather channel shows one: for those the notes hold the forecast
+         * office, power, the counties covered and any out-of-service status, which is
+         * what an operator opens the site for. A repeater channel's notes are the
+         * plans' own prose about what a site covers, which this plugin cannot stand
+         * behind, so they stay in the catalog and off the screen.
+         */
+        public String detailNote() {
+            return net != null && net.isWeather() ? notes.trim() : "";
         }
 
         /** What you listen on at this site: the override when the source disagrees with the plan. */
@@ -263,6 +294,27 @@ public final class Catalog {
                 Log.w(TAG, "channel skipped: " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Whether a net is a NOAA Weather Radio frequency: its agency is NOAA, or it is
+     * named the way the weather rows are ("WX 162.400"). Plain static so a test can
+     * reach it without building a catalog.
+     */
+    public static boolean weatherNet(String netId, String agency) {
+        if (agency != null && agency.trim().equalsIgnoreCase("NOAA"))
+            return true;
+        return netId != null && netId.regionMatches(true, 0, "WX ", 0, 3);
+    }
+
+    /** A site is a weather site when it has nets and every one of them is a weather net. */
+    public static boolean allWeather(boolean[] netIsWeather) {
+        if (netIsWeather.length == 0)
+            return false;
+        for (boolean w : netIsWeather)
+            if (!w)
+                return false;
+        return true;
     }
 
     public Net net(String id) {
