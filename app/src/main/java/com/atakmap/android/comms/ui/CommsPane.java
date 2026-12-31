@@ -93,6 +93,8 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
     private static final String PREF_CHECK_RANGE = "comms_viewshed_range_big";
     private static final String PREF_ONLY_LIKELY = "comms_only_likely";
     private static final String PREF_MAP_ON = "comms_map_on";
+    /** NOAA Weather Radio sites on the map and in the list. Off until the operator asks. */
+    private static final String PREF_NWS_ON = "comms_nws_on";
     /** The operator's own antenna height above ground, meters. A standing preference: what you carry. */
     private static final String PREF_ME_HEIGHT = "comms_operator_height_m";
     private static final double DEFAULT_ME_HEIGHT_M = 1.5;
@@ -135,7 +137,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
     private final Button searchClear;
     private final Button stateButton, fromButton, radiusButton;
     private final TextView zoomLabel;
-    private final Button checkRange, meReach, meHeight, onlyLikelyButton, sync;
+    private final Button checkRange, meReach, meHeight, onlyLikelyButton, sync, nwsButton;
     private final TextView reachNote;
     private final RowAdapter adapter;
     private DetailHost detailHost;
@@ -144,6 +146,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
     private boolean fromMapCenter;
     private double radiusBig;        // 0 is off
     private boolean mapOn = true;
+    private boolean nwsOn;           // NOAA Weather Radio sites: their own layer, off by default
     private Site openSite;           // the site whose detail pane is up, if any
     private boolean syncPressed;     // the operator asked for a refresh; say how it went
 
@@ -273,6 +276,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         meHeight = controls.findViewById(R.id.me_height);
         reachNote = controls.findViewById(R.id.viewshed_note);
         sync = controls.findViewById(R.id.sync);
+        nwsButton = controls.findViewById(R.id.nws);
 
         // A ListView blocks focus to its children by default, which means an EditText
         // in a header view never receives a keystroke.
@@ -498,6 +502,19 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
             }
         });
 
+        // The weather radio layer: its own switch, apart from the map switch at the top
+        // and from the repeater checks, because a weather transmitter is something you
+        // listen to and not a repeater you talk on.
+        nwsButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                nwsOn = !nwsOn;
+                prefs().edit().putBoolean(PREF_NWS_ON, nwsOn).apply();
+                updateButtons();
+                apply();
+            }
+        });
+
         onlyLikelyButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -606,6 +623,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         fromMapCenter = prefs().getBoolean(PREF_FROM_MAP, false);
         onlyLikely = prefs().getBoolean(PREF_ONLY_LIKELY, false);
         mapOn = prefs().getBoolean(PREF_MAP_ON, true);
+        nwsOn = prefs().getBoolean(PREF_NWS_ON, false);
     }
 
     private static String radiusLabel(int r) {
@@ -627,6 +645,8 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         meReach.setText((fromMapCenter ? "From map center " : "From me ") + (meReachOn ? "ON" : "OFF"));
         meHeight.setText("Height: " + heightLabel(operatorHeightM()));
         meReach.setTextColor(meReachOn ? 0xFF3DDC61 : 0xFFFF5B52);
+        nwsButton.setText("Weather radio " + (nwsOn ? "ON" : "OFF"));
+        nwsButton.setTextColor(nwsOn ? 0xFF3DDC61 : 0xFFFF5B52);
         onlyLikelyButton.setText("Only likely " + (onlyLikely ? "ON" : "OFF"));
         onlyLikelyButton.setTextColor(onlyLikely ? 0xFF3DDC61 : 0xFFFF5B52);
         // Never disabled. Greying it out while the check is off trapped the operator
@@ -709,6 +729,9 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         for (Site s : c.sites) {
             if (state != null && !s.st.equals(state))
                 continue;
+            // A weather transmitter is a broadcast, not a repeater a handheld opens.
+            if (s.isWeather())
+                continue;
             if (distance(from, new GeoPoint(s.lat, s.lon)) <= range)
                 candidates.add(s);
         }
@@ -784,7 +807,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
 
     /** How one site reads on the details pane while the check is on, or null when it is off. */
     private String reachWord(Site s) {
-        if (!meReachOn)
+        if (!meReachOn || s.isWeather())
             return null;
         if (reachPending)
             return "checking";
@@ -1005,11 +1028,10 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         final double radiusM = radiusBig > 0 ? Units.bigToMeters(radiusBig) : 0;
 
         final List<Row> rows = new ArrayList<>();
-        int inState = 0;
+        int hiddenWeather = 0;
         for (Site s : c.sites) {
             if (state != null && !s.st.equals(state))
                 continue;
-            inState++;
             final double d = from == null ? Double.NaN : distance(from, new GeoPoint(s.lat, s.lon));
             if (radiusM > 0 && !Double.isNaN(d) && d > radiusM)
                 continue;
@@ -1018,6 +1040,12 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
                 matched = matchChannel(s, q);
                 if (matched == null && !siteMatches(s, q))
                     continue;
+            }
+            // Weather radio is its own layer: off, it is not on the map, in the list or
+            // in a search. It is counted so the status line can say what it left out.
+            if (!nwsOn && s.isWeather()) {
+                hiddenWeather++;
+                continue;
             }
             rows.add(new Row(s, matched, d, from == null ? Double.NaN : bearing(from, new GeoPoint(s.lat, s.lon))));
         }
@@ -1056,7 +1084,7 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
         if (onlyLikely && meReachOn && !reachPending) {
             final List<Row> keep = new ArrayList<>();
             for (Row r : rows)
-                if (reach.get(r.site.id) == Reach.State.LIKELY)
+                if (reach.get(r.site.id) == Reach.State.LIKELY || r.site.isWeather())
                     keep.add(r);
             rows.clear();
             rows.addAll(keep);
@@ -1077,10 +1105,12 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
             // Four sections: likely, marginal, unlikely, and what was out of range.
             // Each keeps the nearest-first order it arrived in.
             final List<Row> likely = new ArrayList<>(), marginal = new ArrayList<>(),
-                    unlikely = new ArrayList<>(), far = new ArrayList<>();
+                    unlikely = new ArrayList<>(), far = new ArrayList<>(), weather = new ArrayList<>();
             for (Row r : rows) {
                 final Reach.State v = reach.get(r.site.id);
-                if (v == Reach.State.LIKELY)
+                if (r.site.isWeather())
+                    weather.add(r);
+                else if (v == Reach.State.LIKELY)
                     likely.add(r);
                 else if (v == Reach.State.MARGINAL)
                     marginal.add(r);
@@ -1106,6 +1136,10 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
                         Units.formatBig(layer.getCheckRangeMeters()), far.size()));
                 listRows.addAll(far);
             }
+            if (!weather.isEmpty()) {
+                listRows.add(String.format(Locale.US, "Weather radio (%,d)", weather.size()));
+                listRows.addAll(weather);
+            }
         } else {
             listRows.addAll(rows);
         }
@@ -1125,6 +1159,9 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
                     .append(" is an incident portable, set up at the incident, so it has no site");
         if (hiddenByOnlyLikely > 0)
             b.append(String.format(Locale.US, " · %,d more hidden by Only likely", hiddenByOnlyLikely));
+        if (hiddenWeather > 0)
+            b.append(String.format(Locale.US, " · %,d weather radio site%s hidden, Weather radio is OFF",
+                    hiddenWeather, hiddenWeather == 1 ? "" : "s"));
         if (meReachOn) {
             if (reachPending)
                 b.append(" · ").append(reachProgress());
@@ -1368,11 +1405,20 @@ public final class CommsPane implements CatalogStore.Listener, SiteLayer.Listene
                     netLabel(c.net.id));
             ((TextView) row.findViewById(R.id.line)).setText(
                     toneLine(c));
-            // Designator, tone, callsign, and nothing else. The plans' prose about
-            // what a site covers is not something this plugin can stand behind, and
-            // where a row came from is not ours to put on screen. Both are kept in
-            // the catalog and neither is shown.
-            row.findViewById(R.id.note).setVisibility(View.GONE);
+            // Designator and tone. A repeater channel stops there: the plans' prose
+            // about what a site covers is not something this plugin can stand behind,
+            // and where a row came from is not ours to put on screen. Both are kept in
+            // the catalog and neither is shown. A weather radio channel is the one
+            // exception: its notes hold the forecast office, power, the counties and
+            // any out-of-service status, which is why an operator opens the site.
+            final TextView note = row.findViewById(R.id.note);
+            final String detail = c.detailNote();
+            if (detail.isEmpty()) {
+                note.setVisibility(View.GONE);
+            } else {
+                note.setText(detail);
+                note.setVisibility(View.VISIBLE);
+            }
             nets.addView(row);
         }
 
